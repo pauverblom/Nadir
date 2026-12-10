@@ -202,6 +202,25 @@ function walk(container) {
 }
 walk(DOC);
 
+// Remember every layer's visibility now; showing a layer during the run also
+// shows its hidden parent groups, so everything is put back at the end.
+var VIS = {};
+function recordVis(container) {
+    for (var i = 0; i < container.layers.length; i++) {
+        var L = container.layers[i];
+        VIS[L.id] = L.visible;
+        if (L.typename == 'LayerSet') recordVis(L);
+    }
+}
+recordVis(DOC);
+for (var i = 0; i < PLAN.length; i++) PLAN[i].origId = PLAN[i].id;
+function setVisById(id, vis) {
+    var d = new ActionDescriptor(), list = new ActionList(), r = new ActionReference();
+    r.putIdentifier(cTID('Lyr '), id); list.putReference(r);
+    d.putList(cTID('null'), list);
+    executeAction(cTID(vis ? 'Shw ' : 'Hd  '), d, DialogModes.NO);
+}
+
 function withVisible(id, fn) {
     selectById(id);
     var L = DOC.activeLayer, was = L.visible;
@@ -362,7 +381,7 @@ for (var i = 0; i < PLAN.length; i++) {
         var g = wraps[e.id];
         selectById(g[0]);
         for (var j = 1; j < g.length; j++) selectById(g[j], true);
-        groupActive();
+        e.newId = groupActive();
         DOC.activeLayer.name = e.name;
         DOC.activeLayer.visible = vis;
         selectById(e.id); DOC.activeLayer.remove();
@@ -395,6 +414,13 @@ for (var i = 0; i < PLAN.length; i++) {
 for (var i = 0; i < PLAN.length; i++)
     if (PLAN[i].action == 'skip') log('Left in place (outside every UV island): "' + PLAN[i].name + '"');
 
+// 8. Restore visibility, children first so each group's own state wins.
+for (var i = PLAN.length - 1; i >= 0; i--) {
+    var e = PLAN[i];
+    if (e.helper || !(e.origId in VIS)) continue;
+    var id = e.newId || e.id;
+    try { if (layerExists(id)) setVisById(id, VIS[e.origId]); } catch (err) { log('ERROR restoring visibility of "' + e.name + '"'); }
+}
 purgeCaches();
 DOC.save();
 app.preferences.rulerUnits = oldRuler;
