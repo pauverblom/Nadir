@@ -43,6 +43,11 @@ function renameById(id, name) {
     d.putObject(cTID('T   '), cTID('Lyr '), p);
     executeAction(cTID('setd'), d, DialogModes.NO);
 }
+function targetDescOrNull() {
+    var d = new ActionDescriptor(), r = new ActionReference();
+    r.putEnumerated(cTID('Lyr '), cTID('Ordn'), cTID('Trgt')); d.putReference(cTID('null'), r);
+    return d;
+}
 function visById(id) {
     var r = new ActionReference(); r.putProperty(cTID('Prpr'), cTID('Vsbl')); r.putIdentifier(cTID('Lyr '), id);
     return executeActionGet(r).getBoolean(cTID('Vsbl'));
@@ -98,6 +103,14 @@ for (var i = 0; i < REORG.renames.length; i++) {
     catch (err) { bad++; log('ERROR rename ' + REORG.renames[i].id + ' -> ' + REORG.renames[i].name + ': ' + err); }
 }
 log('Renamed ' + (REORG.renames.length - bad) + ' of ' + REORG.renames.length);
+// 3. Re-clip "Exposure 1" onto Windows in Emission (the repack merge released it).
+try {
+    selectById(841);
+    if (!DOC.activeLayer.grouped) {
+        executeAction(cTID('GrpL'), targetDescOrNull(), DialogModes.NO);
+        log('Clipped "Exposure 1" onto ' + '"Windows"');
+    }
+} catch (err) { log('ERROR clipping "Exposure 1": ' + err); }
 DOC.save();
 var errs = 0; for (var i = 0; i < LOG.length; i++) if (LOG[i].indexOf('ERROR') == 0) errs++;
 alert('Done. Saved ' + out.fsName + '\n' + errs + ' errors, see the log next to the PSD.');
