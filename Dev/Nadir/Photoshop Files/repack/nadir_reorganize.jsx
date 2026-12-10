@@ -91,12 +91,40 @@ for (var i = 0; i < REORG.groups.length; i++) {
             groupActive(); set = DOC.activeLayer; set.name = g.name;
         }
         var gid = set.id;
-        // Bottom member first, each moved to the top of the folder: ends in the original top-to-bottom order.
+        // Photoshop's DOM refuses to move a folder INSIDE another folder ("Illegal Argument"),
+        // but moving it before/after a plain layer already in the folder works.
+        // So: plain layers first (bottom member first, each to the top of the folder),
+        // then each "(split)" folder next to its nearest plain neighbour.
+        var isSet = [];
+        for (var j = 0; j < g.members.length; j++) { selectById(g.members[j]); isSet.push(DOC.activeLayer.typename == 'LayerSet'); }
         for (var j = g.members.length - 1; j >= 0; j--) {
+            if (isSet[j]) continue;
             selectById(g.members[j]);
             try { DOC.activeLayer.move(set, ElementPlacement.INSIDE); }
             catch (err) { log('ERROR moving ' + g.members[j] + ' into "' + g.name + '": ' + err); }
         }
+        function artLayer(k) { selectById(g.members[k]); return DOC.activeLayer; }
+        var after = [];   // folders with no plain layer below them: placed after the nearest one above
+        for (var j = 0; j < g.members.length; j++) {
+            if (!isSet[j]) continue;
+            var k = j + 1; while (k < g.members.length && isSet[k]) k++;
+            if (k >= g.members.length) { after.push(j); continue; }
+            var anchor = artLayer(k);
+            selectById(g.members[j]);
+            try { DOC.activeLayer.move(anchor, ElementPlacement.PLACEBEFORE); }
+            catch (err) { log('ERROR moving folder ' + g.members[j] + ' into "' + g.name + '": ' + err); }
+        }
+        for (var q = after.length - 1; q >= 0; q--) {
+            var j = after[q], k = j - 1; while (k >= 0 && isSet[k]) k--;
+            if (k < 0) { log('ERROR folder ' + g.members[j] + ': no plain layer in "' + g.name + '" to place it by'); continue; }
+            var anchor = artLayer(k);
+            selectById(g.members[j]);
+            try { DOC.activeLayer.move(anchor, ElementPlacement.PLACEAFTER); }
+            catch (err) { log('ERROR moving folder ' + g.members[j] + ' into "' + g.name + '": ' + err); }
+        }
+        var outside = 0;
+        for (var j = 0; j < g.members.length; j++) { selectById(g.members[j]); if (DOC.activeLayer.parent.id != gid) outside++; }
+        if (outside) log('ERROR "' + g.name + '": ' + outside + ' layers still outside the folder');
         log('Folder "' + g.name + '" with ' + g.members.length + ' layers');
     } catch (err) { log('ERROR folder "' + g.name + '": ' + err); }
 }
@@ -109,6 +137,11 @@ for (var i = 0; i < REORG.renames.length; i++) {
 log('Renamed ' + (REORG.renames.length - bad) + ' of ' + REORG.renames.length);
 // Restore visibility children-first, so showing a layer can't leave a hidden parent switched on.
 for (var i = VISLIST.length - 1; i >= 0; i--) { try { setVis(VISLIST[i][0], VISLIST[i][1]); } catch (e) {} }
+// Layers hidden in the original PSD that the first repack run switched on: Height, Emission,
+// Specular > Metal, nadirCapsuleMapGrid and the two "Side Seam 02" layers.
+var HIDE = [834, 836, 877, 1118, 343, 1065];
+for (var i = 0; i < HIDE.length; i++) { try { setVis(HIDE[i], false); } catch (e) { log('ERROR hiding ' + HIDE[i] + ': ' + e); } }
+log('Hid Height, Emission, Metal, grid and both Side Seam 02');
 
 // 3. Re-clip "Exposure 1" onto Windows in Emission (the repack merge released it).
 try {
@@ -118,6 +151,15 @@ try {
         log('Clipped "Exposure 1" onto ' + '"Windows"');
     }
 } catch (err) { log('ERROR clipping "Exposure 1": ' + err); }
+// 4. Kraken sign onto the RCS pods, unless an earlier run already moved it (band copy starts at x=160).
+try {
+    selectById(389);
+    if (Math.round(DOC.activeLayer.bounds[0].as('px')) == 160) {
+        $.evalFile(File(SCRIPT_DIR + '/nadir_kraken_to_pods.jsx'));
+        DOC = app.activeDocument;
+        log('Moved the Kraken sign onto the RCS pods');
+    } else log('Kraken sign already moved');
+} catch (err) { log('ERROR Kraken move: ' + err); }
 DOC.save();
 var errs = 0; for (var i = 0; i < LOG.length; i++) if (LOG[i].indexOf('ERROR') == 0) errs++;
 alert('Done. Saved ' + out.fsName + '\n' + errs + ' errors, see the log next to the PSD.');
