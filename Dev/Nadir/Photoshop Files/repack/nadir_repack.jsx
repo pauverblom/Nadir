@@ -210,7 +210,7 @@ function withVisible(id, fn) {
     finally { try { selectById(id); DOC.activeLayer.visible = was; } catch (e) {} }
 }
 
-function purge() { try { app.purge(PurgeTarget.HISTORYCACHES); app.purge(PurgeTarget.CLIPBOARDCACHE); } catch (e) {} }
+function purgeCaches() { try { app.purge(PurgeTarget.HISTORYCACHES); app.purge(PurgeTarget.CLIPBOARDCACHE); } catch (e) {} }
 function rasterizeActive() {
     var d = new ActionDescriptor(), r = new ActionReference();
     r.putEnumerated(cTID('Lyr '), cTID('Ordn'), cTID('Trgt'));
@@ -229,7 +229,7 @@ for (var i = 0; i < PLAN.length; i++) {
         } catch (err) { log('ERROR rasterizing "' + e.name + '": ' + err); }
     }
 }
-purge();
+purgeCaches();
 
 // 1. Stash raster masks of split pixel layers and groups into helper layers.
 var stashed = [];   // {owner, helper}
@@ -297,10 +297,10 @@ for (var u = 0; u < UNITS.length; u++) {
         } catch (err) { log('ERROR unit ' + u + ' on "' + e.name + '": ' + err); deselect(); }
     }
     closeUnitMask();
-    purge();
+    purgeCaches();
 }
 
-purge();
+purgeCaches();
 // 3. Merge pixel pieces back into their original layer.
 for (var i = 0; i < PLAN.length; i++) {
     var e = PLAN[i];
@@ -335,7 +335,7 @@ for (var i = 0; i < PLAN.length; i++) {
     } catch (err) { log('ERROR merging "' + e.name + '": ' + err); }
 }
 
-purge();
+purgeCaches();
 // 4. Rebuild stashed masks.
 for (var i = 0; i < stashed.length; i++) {
     var s = stashed[i];
@@ -351,7 +351,7 @@ for (var i = 0; i < stashed.length; i++) {
     } catch (err) { log('ERROR rebuilding mask of "' + s.owner.name + '": ' + err); deselect(); }
 }
 
-purge();
+purgeCaches();
 // 5. Replace split vector/smart layers by a group of their masked copies.
 for (var i = 0; i < PLAN.length; i++) {
     var e = PLAN[i];
@@ -370,7 +370,7 @@ for (var i = 0; i < PLAN.length; i++) {
     } catch (err) { log('ERROR grouping copies of "' + e.name + '": ' + err); }
 }
 
-purge();
+purgeCaches();
 // 6. Move single-block layers whole.
 for (var i = 0; i < PLAN.length; i++) {
     var e = PLAN[i];
@@ -384,7 +384,7 @@ for (var i = 0; i < PLAN.length; i++) {
     } catch (err) { log('ERROR moving "' + e.name + '": ' + err); }
 }
 
-purge();
+purgeCaches();
 // 7. Rescale group-level effects.
 for (var i = 0; i < PLAN.length; i++) {
     var e = PLAN[i];
@@ -395,7 +395,7 @@ for (var i = 0; i < PLAN.length; i++) {
 for (var i = 0; i < PLAN.length; i++)
     if (PLAN[i].action == 'skip') log('Left in place (outside every UV island): "' + PLAN[i].name + '"');
 
-purge();
+purgeCaches();
 DOC.save();
 app.preferences.rulerUnits = oldRuler;
 var lf = File(src.parent + '/nadir TEXTURE packed.log.txt');
