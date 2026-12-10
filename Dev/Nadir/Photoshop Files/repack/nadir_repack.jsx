@@ -34,7 +34,11 @@ var sTID = function (s) { return stringIDToTypeID(s); };
 var SCRIPT_DIR = File($.fileName).parent;
 var MASK_DIR = Folder(SCRIPT_DIR + '/unitmasks');
 var LOG = [];
-function log(s) { LOG.push(s); }
+var LOGFILE = null;
+function log(s) {
+    LOG.push(s);
+    if (LOGFILE) { try { LOGFILE.open('a'); LOGFILE.writeln(new Date().toTimeString().substr(0, 8) + ' ' + s); LOGFILE.close(); } catch (e) {} }
+}
 function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
 // ---------- layer helpers (Action Manager) ----------
@@ -179,6 +183,8 @@ var outFile = File(src.parent + '/nadir TEXTURE packed.psd');
 var so = new PhotoshopSaveOptions(); so.layers = true; so.embedColorProfile = true;
 DOC.saveAs(outFile, so, false);         // from here on we only touch the copy
 DOC = app.activeDocument;
+LOGFILE = File(src.parent + '/nadir TEXTURE packed.progress.txt'); LOGFILE.open('w'); LOGFILE.close();
+log('Started');
 if (DOC.width.as('px') != 2048 || DOC.height.as('px') != 2048) throw new Error('Expected a 2048x2048 PSD');
 
 var byId = {};
@@ -251,6 +257,7 @@ for (var i = 0; i < PLAN.length; i++) {
 var pieces = {};   // layer id -> [piece ids]
 var wraps = {};    // layer id -> [wrapper group ids]
 for (var u = 0; u < UNITS.length; u++) {
+    log('Block ' + (u + 1) + ' of ' + UNITS.length);
     openUnitMask(u);
     for (var i = 0; i < PLAN.length; i++) {
         var e = PLAN[i];
