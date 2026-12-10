@@ -73,26 +73,30 @@ DOC.saveAs(out, so, false);
 DOC = app.activeDocument;
 LOGFILE = File(src.parent + '/nadir TEXTURE organized.log.txt'); LOGFILE.lineFeed = 'Unix'; LOGFILE.open('w'); LOGFILE.close();
 
+// 0. Record every layer's visibility (pre-order: parents before children).
+var VISLIST = [];
+function recordVis(c) { for (var i = 0; i < c.layers.length; i++) { var L = c.layers[i]; VISLIST.push([L.id, L.visible]); if (L.typename == 'LayerSet') recordVis(L); } }
+recordVis(DOC);
+
 // 1. New folders, built in place around the first (topmost) member.
 for (var i = 0; i < REORG.groups.length; i++) {
     var g = REORG.groups[i];
     try {
-        var vis = [];
-        for (var j = 0; j < g.members.length; j++) vis.push(visById(g.members[j]));
+        // Folder: reuse one an earlier run made (parent of the first member), else wrap the last member.
         selectById(g.members[0]);
-        var first = DOC.activeLayer, set;
-        if (first.parent.typename == 'LayerSet' && first.parent.name == g.name) set = first.parent;   // already made by an earlier run
-        else { groupActive(); set = DOC.activeLayer; set.name = g.name; }
-        var gid = set.id;
-        var prev = first;
-        for (var j = 1; j < g.members.length; j++) {
-            selectById(g.members[j]);
-            var L = DOC.activeLayer;
-            if (L.parent.typename != 'LayerSet' || L.parent.id != set.id) L.move(prev, ElementPlacement.PLACEAFTER);
-            prev = L;
+        var first = DOC.activeLayer, set = null;
+        if (first.parent.typename == 'LayerSet' && first.parent.name == g.name) set = first.parent;
+        if (!set) {
+            selectById(g.members[g.members.length - 1]);
+            groupActive(); set = DOC.activeLayer; set.name = g.name;
         }
-        for (var j = 0; j < g.members.length; j++) setVis(g.members[j], vis[j]);
-        setVis(gid, true);
+        var gid = set.id;
+        // Bottom member first, each moved to the top of the folder: ends in the original top-to-bottom order.
+        for (var j = g.members.length - 1; j >= 0; j--) {
+            selectById(g.members[j]);
+            try { DOC.activeLayer.move(set, ElementPlacement.INSIDE); }
+            catch (err) { log('ERROR moving ' + g.members[j] + ' into "' + g.name + '": ' + err); }
+        }
         log('Folder "' + g.name + '" with ' + g.members.length + ' layers');
     } catch (err) { log('ERROR folder "' + g.name + '": ' + err); }
 }
@@ -103,6 +107,9 @@ for (var i = 0; i < REORG.renames.length; i++) {
     catch (err) { bad++; log('ERROR rename ' + REORG.renames[i].id + ' -> ' + REORG.renames[i].name + ': ' + err); }
 }
 log('Renamed ' + (REORG.renames.length - bad) + ' of ' + REORG.renames.length);
+// Restore visibility children-first, so showing a layer can't leave a hidden parent switched on.
+for (var i = VISLIST.length - 1; i >= 0; i--) { try { setVis(VISLIST[i][0], VISLIST[i][1]); } catch (e) {} }
+
 // 3. Re-clip "Exposure 1" onto Windows in Emission (the repack merge released it).
 try {
     selectById(841);
