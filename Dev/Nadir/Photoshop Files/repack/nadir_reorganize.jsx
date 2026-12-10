@@ -154,7 +154,9 @@ try {
 // 4. Kraken sign onto the RCS pods, unless an earlier run already moved it (band copy starts at x=160).
 try {
     selectById(389);
-    if (Math.round(DOC.activeLayer.bounds[0].as('px')) == 160) {
+    var ru = app.preferences.rulerUnits; app.preferences.rulerUnits = Units.PIXELS;
+    var kx = Math.round(DOC.activeLayer.bounds[0].as('px')); app.preferences.rulerUnits = ru;
+    if (kx == 160) {
         $.evalFile(File(SCRIPT_DIR + '/nadir_kraken_to_pods.jsx'));
         DOC = app.activeDocument;
         log('Moved the Kraken sign onto the RCS pods');
