@@ -53,17 +53,20 @@ function setVis(id, v) {
     executeAction(cTID(v ? 'Shw ' : 'Hd  '), d, DialogModes.NO);
 }
 
-var src = File(SCRIPT_DIR.parent + '/nadir TEXTURE packed.psd');
-if (!src.exists) src = File.openDialog('Pick "nadir TEXTURE packed.psd"');
+// Works on "nadir TEXTURE organized.psd" if it already exists (finishing an earlier run),
+// otherwise on "nadir TEXTURE packed.psd". The packed PSD itself is never saved.
+var out = File(SCRIPT_DIR.parent + '/nadir TEXTURE organized.psd');
+var src = out.exists ? out : File(SCRIPT_DIR.parent + '/nadir TEXTURE packed.psd');
+if (!src.exists) src = File.openDialog('Pick "nadir TEXTURE packed.psd" or "nadir TEXTURE organized.psd"');
 if (!src) throw new Error('No PSD selected');
-if (!confirm('This makes a NEW file "nadir TEXTURE organized.psd" next to\n' + src.fsName + '\nwith tidied layer names and folders. Continue?')) throw new Error('Cancelled');
+out = File(src.parent + '/nadir TEXTURE organized.psd');
+if (!confirm('This writes "nadir TEXTURE organized.psd" next to\n' + src.fsName + '\nwith tidied layer names and folders. Continue?')) throw new Error('Cancelled');
 app.displayDialogs = DialogModes.NO;
 var DOC = app.open(src);
-var out = File(src.parent + '/nadir TEXTURE organized.psd');
 var so = new PhotoshopSaveOptions(); so.layers = true; so.embedColorProfile = true; so.maximizeCompatibility = true;
 DOC.saveAs(out, so, false);
 DOC = app.activeDocument;
-LOGFILE = File(src.parent + '/nadir TEXTURE organized.log.txt'); LOGFILE.open('w'); LOGFILE.close();
+LOGFILE = File(src.parent + '/nadir TEXTURE organized.log.txt'); LOGFILE.lineFeed = 'Unix'; LOGFILE.open('w'); LOGFILE.close();
 
 // 1. New folders, built in place around the first (topmost) member.
 for (var i = 0; i < REORG.groups.length; i++) {
@@ -72,11 +75,16 @@ for (var i = 0; i < REORG.groups.length; i++) {
         var vis = [];
         for (var j = 0; j < g.members.length; j++) vis.push(visById(g.members[j]));
         selectById(g.members[0]);
-        var gid = groupActive();
-        var set = DOC.activeLayer; set.name = g.name;
+        var first = DOC.activeLayer, set;
+        if (first.parent.typename == 'LayerSet' && first.parent.name == g.name) set = first.parent;   // already made by an earlier run
+        else { groupActive(); set = DOC.activeLayer; set.name = g.name; }
+        var gid = set.id;
+        var prev = first;
         for (var j = 1; j < g.members.length; j++) {
             selectById(g.members[j]);
-            DOC.activeLayer.move(set, ElementPlacement.PLACEATEND);
+            var L = DOC.activeLayer;
+            if (L.parent.typename != 'LayerSet' || L.parent.id != set.id) L.move(prev, ElementPlacement.PLACEAFTER);
+            prev = L;
         }
         for (var j = 0; j < g.members.length; j++) setVis(g.members[j], vis[j]);
         setVis(gid, true);
