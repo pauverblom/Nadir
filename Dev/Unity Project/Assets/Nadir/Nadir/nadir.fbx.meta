@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Flag
+    second: {fileID: 2100000, guid: 87e1e7b42a1744a082dd7684f3315c2f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Nadir
     second: {fileID: 2100000, guid: 8284f99ab7a1f4ed3a5d35e7a9fdba66, type: 2}
   materials:
