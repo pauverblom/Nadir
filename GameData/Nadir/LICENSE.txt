@@ -1,0 +1,8 @@
+Nadir, a command pod for Kerbal Space Program
+Copyright (c) 2026 Pauver
+
+Licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+International (CC BY-NC-SA 4.0). You may share and adapt this mod if you credit
+the author, do not use it commercially and keep the same licence.
+
+Full text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
