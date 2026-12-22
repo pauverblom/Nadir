@@ -7,13 +7,48 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: CabinLight
+    second: {fileID: 2100000, guid: 41c7abe7830411875a949a44bb4ab1a0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: IVADepth
     second: {fileID: 2100000, guid: 10ac8dd935d4b4f5086fe344d7521065, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
       name: Interior
-    second: {fileID: 10302, guid: 0000000000000000f000000000000000, type: 0}
+    second: {fileID: 2100000, guid: ff12cb5f9aeaafed0b2e0e3ce1c5367a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NadirIVA_Ceiling
+    second: {fileID: 2100000, guid: 681aae01aa5efd436bddfdf602e434c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NadirIVA_Details
+    second: {fileID: 2100000, guid: 7565dbdba6e0247b28992d59a5d5b651, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NadirIVA_Metal
+    second: {fileID: 2100000, guid: ff12cb5f9aeaafed0b2e0e3ce1c5367a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NadirIVA_Padding
+    second: {fileID: 2100000, guid: 956c2033ea324f70fb8fddd3c7cd1999, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NadirIVA_Upper
+    second: {fileID: 2100000, guid: 09da857ded09974249d337c1f6ff76ad, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NadirIVA_Walls
+    second: {fileID: 2100000, guid: bd92ee422d4e8ccbba58d817fd6012d9, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
