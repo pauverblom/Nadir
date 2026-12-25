@@ -12,20 +12,30 @@ local function shown(page)
 	return false
 end
 
+-- Pages with slow parts, numbered. They only work while their screen shows them
+local live = {
+	NADIR_MFD_ORBIT_ASTRO = 1, NADIR_MFD_SYSTEMS_VIEW = 2, NADIR_MFD_SYSTEMS_LOG = 3, NADIR_MFD_CONTROL_KOS = 4, NADIR_MFD_CONTROL_MECHJEB = 5,
+	NADIR_MFD_LAND_TRACK = 6, NADIR_MFD_FLIGHT_ASCENT = 7, NADIR_MFD_DOCK = 8, NADIR_MFD_CAMERA = 9
+}
+
+local function show(screen, page)
+	fc.SetPersistent(screen .. "-Live", live[page] or 0)
+	fc.SetPersistent(screen, page)
+	return 1
+end
+
 -- Remembers the last page that was open in each tab of each screen
 function NadirOpen(screen, tab, first)
 	local page = first
 	if fc.GetPersistentExists(screen .. "-" .. tab) > 0 then
 		page = fc.GetPersistent(screen .. "-" .. tab)
 	end
-	fc.SetPersistent(screen, page)
-	return 1
+	return show(screen, page)
 end
 
 function NadirShow(screen, tab, page)
 	fc.SetPersistent(screen .. "-" .. tab, page)
-	fc.SetPersistent(screen, page)
-	return 1
+	return show(screen, page)
 end
 
 -- Moves a list by some rows without leaving its ends
@@ -59,8 +69,11 @@ local turned = {
 	["Side Hatch"] = { { 1, 0, 0 }, { 0, -0.9854, 0.1700 }, { 0, -0.1700, -0.9854 } }
 }
 
--- Where a direction shows on a camera's picture: -1 to 1, right and up. 9 when it is out of sight or the camera is another ship's
-function NadirOnPicture(axis, camera, pitch, yaw)
+-- Where a direction shows on a camera's picture: -1 to 1, right and up. 9 when it is out of sight, the camera is another ship's or nobody looks
+function NadirOnPicture(on, axis, camera, pitch, yaw)
+	if on < 1 then
+		return 9
+	end
 	local t = turned[fc.GetCameraName(camera)]
 	if not t then
 		return 9
@@ -96,6 +109,48 @@ local function minor(a, e)
 	return a * math.sqrt(1 - e * e)
 end
 
+-- Finds a free place next to its mark for the word of every mark, so that no word covers another one
+local words = { { "ap", 2 }, { "pe", 2 }, { "an", 2 }, { "dn", 2 }, { "soi", 4 }, { "near", 7 } }
+local marks = { ap = 26, pe = 26, an = 36, dn = 36, soi = 36, near = 36, target = 52, node = 60, ship = 44 }
+
+local function placeWords(half)
+	local placed = {}
+	for name, size in pairs(marks) do
+		local x, y = plot[name .. "x"], plot[name .. "y"]
+		if x then
+			table.insert(placed, { x - size / 2, y - size / 2, size, size })
+		end
+	end
+	local function free(x, y, w)
+		if x < -half - 20 or x + w > half + 20 or y < -half or y + 26 > half then
+			return false
+		end
+		for _, p in ipairs(placed) do
+			if x < p[1] + p[3] + 2 and p[1] < x + w + 2 and y < p[2] + p[4] and p[2] < y + 26 then
+				return false
+			end
+		end
+		return true
+	end
+	for _, word in ipairs(words) do
+		local name, w = word[1], word[2] * 13
+		local x, y = plot[name .. "x"], plot[name .. "y"]
+		if x and x < 5000 then
+			for i = 0, 100 do
+				local side, row = i % 4, math.floor(i / 4) * 26
+				local out = marks[name] / 2 + 3
+				local px = side % 2 == 0 and x + out or x - out - w
+				local py = side < 2 and y - 26 - row or y + row
+				if free(px, py, w) then
+					plot[name .. "lx"], plot[name .. "ly"] = px, py
+					table.insert(placed, { px, py, w, 26 })
+					break
+				end
+			end
+		end
+	end
+end
+
 local function newPlot(half)
 	plot = { time = fc.UT() }
 	local a, e = fc.SemiMajorAxis(), fc.Eccentricity()
@@ -115,8 +170,10 @@ local function newPlot(half)
 	end
 	local period, toPe = fc.OrbitPeriod(), fc.TimeToPe()
 	local function put(name, angle, r)
-		plot[name .. "x"] = -a * e * scale - r * scale * math.cos(angle)
-		plot[name .. "y"] = r * scale * math.sin(angle)
+		local x, y = -a * e * scale - r * scale * math.cos(angle), r * scale * math.sin(angle)
+		if math.abs(x) <= half + 20 and math.abs(y) <= half + 20 then
+			plot[name .. "x"], plot[name .. "y"] = x, y
+		end
 	end
 	local function at(name, dt)
 		local ta = anomaly(dt, e, period, toPe)
@@ -143,6 +200,7 @@ local function newPlot(half)
 	if fc.TimeToSoI() > 0 then
 		at("soi", fc.TimeToSoI())
 	end
+	placeWords(half)
 end
 
 function NadirPlot(what, half)
@@ -153,7 +211,7 @@ function NadirPlot(what, half)
 			newPlot(half)
 		end
 	end
-	return plot[what] or 0
+	return plot[what] or 5000
 end
 
 -- Changes the planned maneuver, or starts one 5 minutes from now
@@ -205,8 +263,7 @@ function NadirOpenLand(screen)
 			page = last
 		end
 	end
-	fc.SetPersistent(screen, page)
-	return 1
+	return show(screen, page)
 end
 
 -- The ground ahead in 16 steps, as a share of the height of the picture. Measured twice a second
@@ -318,8 +375,7 @@ end
 
 -- Black screen, and back to the switches
 function NadirSleep(screen)
-	fc.SetPersistent(screen, "NADIR_MFD_STANDBY")
-	return 1
+	return show(screen, "NADIR_MFD_STANDBY")
 end
 
 -- Stopwatch: keeps the moment it started and the seconds counted before the last stop
@@ -378,8 +434,20 @@ function NadirHoldZero()
 end
 
 -- Tells the flight computer which converters the Resources page turns on and off
-function NadirSetup(screen)
+-- kOS's monitor works every frame, also when nobody sees it, so only the middle screen has that page
+function NadirSetup(screen, kos)
 	screens[screen] = true
+	fc.SetPersistent(screen .. "-Kos", kos)
+	if kos < 1 then
+		for _, name in ipairs({ screen, screen .. "-CONTROL" }) do
+			if fc.GetPersistentExists(name) > 0 and fc.GetPersistent(name) == "NADIR_MFD_CONTROL_KOS" then
+				fc.SetPersistent(name, "NADIR_MFD_CONTROL")
+			end
+		end
+	end
+	if fc.GetPersistentExists(screen) > 0 then
+		fc.SetPersistent(screen .. "-Live", live[fc.GetPersistent(screen)] or 0)
+	end
 	fc.TrackResourceConverter(1, "LiquidFuel")
 	fc.TrackResourceConverter(2, "Oxidizer")
 	fc.TrackResourceConverter(3, "MonoPropellant")
